@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ar" >
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>💬 الكرادة للمراسلة</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cairo&display=swap');
+
+    body {
+      font-family: 'Cairo', sans-serif;
+      margin: 0; padding: 0;
+      background: #121212;
+      color: #e0e0e0;
+      direction: rtl;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+    header {
+      background: #1f6feb;
+      padding: 15px;
+      text-align: center;
+      font-size: 22px;
+      font-weight: bold;
+      position: relative;
+      color: white;
+    }
+    .logout-btn {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: rgba(255, 255, 255, 0.15);
+      border: none;
+      color: white;
+      padding: 7px 12px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 12px;
+      display: none;
+    }
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 20px;
+      overflow: hidden;
+    }
+    #auth {
+      max-width: 400px;
+      margin: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    input, button {
+      padding: 12px;
+      border-radius: 8px;
+      border: none;
+      font-size: 16px;
+      outline: none;
+    }
+    input {
+      background: #2a2a2a;
+      color: white;
+    }
+    input::placeholder {
+      color: #888;
+    }
+    button {
+      cursor: pointer;
+      background: #4fc3f7;
+      color: #121212;
+      font-weight: bold;
+      transition: background 0.3s;
+    }
+    button:hover {
+      background: #039be5;
+      color: white;
+    }
+    .btn-secondary {
+      background: transparent;
+      border: 2px solid #4fc3f7;
+      color: #4fc3f7;
+      font-weight: normal;
+    }
+    .btn-secondary:hover {
+      background: #4fc3f7;
+      color: #121212;
+    }
+    #chat {
+      display: none;
+      flex-direction: column;
+      height: 100%;
+      max-width: 600px;
+      margin: auto;
+    }
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      background: #1e1e1e;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 15px;
+      color: white;
+      font-size: 14px;
+    }
+    #messages div {
+      margin-bottom: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      max-width: 75%;
+      word-wrap: break-word;
+    }
+    .sent {
+      background: #238636;
+      margin-left: auto;
+      text-align: left;
+    }
+    .received {
+      background: #30363d;
+      margin-right: auto;
+      text-align: left;
+    }
+    .input-container {
+      display: flex;
+      gap: 10px;
+    }
+    #messageInput {
+      flex: 1;
+      padding: 12px;
+      border-radius: 8px;
+      border: none;
+      background: #2a2a2a;
+      color: white;
+      font-size: 16px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    الكرادة للمراسلة
+    <button class="logout-btn" id="logoutBtn" onclick="logout()">🚪 خروج</button>
+  </header>
+  <main>
+    <div id="auth">
+      <input id="email" type="email" placeholder="البريد الإلكتروني" autocomplete="username" />
+      <input id="password" type="password" placeholder="كلمة المرور" autocomplete="current-password" />
+      <button id="loginBtn">تسجيل الدخول</button>
+      <button id="registerBtn" class="btn-secondary">إنشاء حساب جديد</button>
+    </div>
+    <div id="chat">
+      <div id="messages"></div>
+      <div class="input-container">
+        <input id="messageInput" placeholder="اكتب رسالة..." onkeypress="if(event.key==='Enter'){sendMessage()}"/>
+        <button onclick="sendMessage()">إرسال</button>
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+
+    const supabaseUrl = 'https://xbvtkpqoxldrxzrvwhqf.supabase.co';
+    const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhidnRrcHFveGxkcnh6cnZ3aHFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTQ2NzcyMzksImV4cCI6MjA3MDI1MzIzOX0.D1oax46qsWrNzOFIGvyuXQj0VuO_7VOY5ev_hCiM2Zc';
+
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    let currentUser = null;
+
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const loginBtn = document.getElementById('loginBtn');
+    const registerBtn = document.getElementById('registerBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+
+    const authDiv = document.getElementById('auth');
+    const chatDiv = document.getElementById('chat');
+    const messagesDiv = document.getElementById('messages');
+    const messageInput = document.getElementById('messageInput');
+
+    loginBtn.onclick = async () => {
+      const email = emailInput.value.trim();
+      const password = passwordInput.value.trim();
+      if (!email || !password) {
+        alert('يرجى ملء البريد الإلكتروني وكلمة المرور');
+        return;
+      }
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        alert('خطأ في تسجيل الدخول: ' + error.message);
+        return;
+      }
+      currentUser = data.user;
+      showChat();
+    };
+
+    registerBtn.onclick = async () => {
+      const email = emailInput.value.trim();
+      const password = passwordInput.value.trim();
+      if (!email || !password) {
+        alert('يرجى ملء البريد الإلكتروني وكلمة المرور لإنشاء حساب');
+        return;
+      }
+      const { error } = await supabase.auth.signUp({ email, password });
+      if (error) {
+        alert('خطأ في إنشاء الحساب: ' + error.message);
+        return;
+      }
+      alert('تم إنشاء الحساب بنجاح! يرجى تسجيل الدخول.');
+    };
+
+    logoutBtn.onclick = async () => {
+      await supabase.auth.signOut();
+      currentUser = null;
+      chatDiv.style.display = 'none';
+      authDiv.style.display = 'flex';
+      logoutBtn.style.display = 'none';
+      messagesDiv.innerHTML = '';
+      emailInput.value = '';
+      passwordInput.value = '';
+    };
+
+    async function loadMessages() {
+      const { data, error } = await supabase
+        .from('messages')
+        .select()
+        .order('created_at', { ascending: true });
+
+      if (error) {
+        console.error('خطأ في تحميل الرسائل:', error);
+        return;
+      }
+
+      messagesDiv.innerHTML = '';
+      data.forEach(msg => {
+        const div = document.createElement('div');
+        const isSent = msg.user_id === currentUser.id;
+        div.className = isSent ? 'sent' : 'received';
+        div.textContent = msg.content;
+        messagesDiv.appendChild(div);
+      });
+
+      messagesDiv.scrollTop = messagesDiv.scrollHeight;
+    }
+
+    async function sendMessage() {
+      const content = messageInput.value.trim();
+      if (!content) return;
+      const { error } = await supabase.from('messages').insert({
+        content,
+        user_id: currentUser.id,
+        type: 'text'
+      });
+      if (error) {
+        alert('خطأ في إرسال الرسالة: ' + error.message);
+        return;
+      }
+      messageInput.value = '';
+      loadMessages();
+    }
+
+    function showChat() {
+      authDiv.style.display = 'none';
+      chatDiv.style.display = 'flex';
+      logoutBtn.style.display = 'block';
+      loadMessages();
+    }
+
+    // التحقق من وجود مستخدم مسجل عند تحميل الصفحة
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) {
+        currentUser = data.user;
+        showChat();
+      }
+    });
+  </script>
+</body>
+</html>
